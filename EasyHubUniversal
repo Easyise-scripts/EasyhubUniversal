@@ -1,0 +1,281 @@
+local Rayfield = loadstring(game:HttpGet('https://sirius.menu'))()
+
+local Window = Rayfield:CreateWindow({
+   Name = "Easy Hub | Ultimate Universal",
+   Icon = 0,
+   LoadingTitle = "Loading Easy Hub...",
+   LoadingSubtitle = "by Easyise | PC & Mobile Compatible",
+   ConfigurationSaving = {
+      Enabled = false,
+      FolderName = nil,
+      FileName = "EasyiseUniversal"
+   },
+   Discord = {
+      Enabled = false,
+      Invite = "noinvitelink",
+      RememberJoins = true
+   },
+   KeySystem = false,
+   ToggleUIKeybind = Enum.KeyCode.K 
+})
+
+-- Tabbladen aanmaken
+local MovementTab = Window:CreateTab("Movement", nil)
+local VisualsTab = Window:CreateTab("Visuals", nil)
+local MiscTab = Window:CreateTab("Misc", nil)
+
+-- ==========================================
+-- MOVEMENT SECTION
+-- ==========================================
+
+-- 1. WalkSpeed Slider
+local Slider = MovementTab:CreateSlider({
+   Name = "WalkSpeed Slider",
+   Range = {16, 300},
+   Increment = 1,
+   Suffix = " Speed",
+   CurrentValue = 16,
+   Flag = "SpeedSlider",
+   Callback = function(Value)
+        local char = game.Players.LocalPlayer.Character
+        if char and char:FindFirstChild("Humanoid") then
+            char.Humanoid.WalkSpeed = Value
+        end
+   end,
+})
+
+-- 2. Infinite Jump
+local InfJumpStarted = false
+local Button = MovementTab:CreateButton({
+   Name = "Enable Infinite Jump",
+   Callback = function()
+       if InfJumpStarted then return end
+       InfJumpStarted = true
+       game:GetService("UserInputService").JumpRequest:Connect(function()
+           local hum = game:GetService("Players").LocalPlayer.Character:FindFirstChildOfClass('Humanoid')
+           if hum then
+               hum:ChangeState("Jumping")
+           end
+       end)
+       Rayfield:Notify({Title = "Infinite Jump", Content = "Infinite Jump has been activated!", Duration = 3})
+   end,
+})
+
+-- 3. Fly Toggle (PC & Mobile Friendly)
+local Flying = false
+local FlySpeed = 50 
+local FlyToggle = MovementTab:CreateToggle({
+   Name = "Fly (Bird Mode)",
+   CurrentValue = false,
+   Flag = "FlyToggle",
+   Callback = function(Value)
+       Flying = Value
+       local LP = game:GetService("Players").LocalPlayer
+       local char = LP.Character or LP.CharacterAdded:Wait()
+       local HRP = char:WaitForChild("HumanoidRootPart")
+       local Hum = char:WaitForChild("Humanoid")
+
+       if Flying then
+           local BV = Instance.new("BodyVelocity", HRP)
+           local BG = Instance.new("BodyGyro", HRP)
+           BV.Name = "FlyVel"
+           BG.Name = "FlyGyro"
+           BV.MaxForce = Vector3.new(9e9, 9e9, 9e9)
+           BG.MaxTorque = Vector3.new(9e9, 9e9, 9e9)
+
+           task.spawn(function()
+               while Flying and HRP and HRP.Parent do
+                   BV.Velocity = (Hum.MoveDirection * FlySpeed) + Vector3.new(0, 1, 0)
+                   BG.CFrame = workspace.CurrentCamera.CFrame
+                   task.wait()
+               end
+               if BV then BV:Destroy() end
+               if BG then BG:Destroy() end
+           end)
+       end
+   end,
+})
+
+-- 4. Click TP
+local ClickTPEnabled = false
+local UIS = game:GetService("UserInputService")
+local ClickTPToggle = MovementTab:CreateToggle({
+   Name = "Click TP (Ctrl + Click)",
+   CurrentValue = false,
+   Flag = "ClickTP",
+   Callback = function(Value)
+       ClickTPEnabled = Value
+       if Value then Rayfield:Notify({Title = "Click TP", Content = "Hold Ctrl and Click to teleport!", Duration = 3}) end
+   end,
+})
+
+UIS.InputBegan:Connect(function(input)
+    if ClickTPEnabled and input.UserInputType == Enum.UserInputType.MouseButton1 and UIS:IsKeyDown(Enum.KeyCode.LeftControl) then
+        local mouse = game.Players.LocalPlayer:GetMouse()
+        local char = game.Players.LocalPlayer.Character
+        if char and char:FindFirstChild("HumanoidRootPart") then
+            char.HumanoidRootPart.CFrame = CFrame.new(mouse.Hit.p) + Vector3.new(0, 3, 0)
+        end
+    end
+end)
+
+-- ==========================================
+-- VISUALS SECTION
+-- ==========================================
+
+-- 5. Highlight ESP
+local ESPEnabled = false
+local ESPObjects = {}
+local function ApplyESP(character)
+    if not character then return end
+    local highlight = Instance.new("Highlight")
+    highlight.FillColor = Color3.fromRGB(255, 0, 0)
+    highlight.OutlineColor = Color3.fromRGB(255, 255, 255)
+    highlight.Enabled = ESPEnabled
+    highlight.Parent = character
+    return highlight
+end
+
+for _, player in pairs(game.Players:GetPlayers()) do
+    if player ~= game.Players.LocalPlayer then
+        player.CharacterAdded:Connect(function(char) ESPObjects[player] = ApplyESP(char) end)
+        if player.Character then ESPObjects[player] = ApplyESP(player.Character) end
+    end
+end
+game.Players.PlayerAdded:Connect(function(player)
+    player.CharacterAdded:Connect(function(char) ESPObjects[player] = ApplyESP(char) end)
+end)
+
+local ESPToggle = VisualsTab:CreateToggle({
+   Name = "Player ESP",
+   CurrentValue = false,
+   Flag = "ESPToggle",
+   Callback = function(Value)
+       ESPEnabled = Value
+       for _, h in pairs(ESPObjects) do if h then h.Enabled = ESPEnabled end end
+   end,
+})
+
+-- 6. NoClip
+local Noclipping = false
+local NoClipToggle = VisualsTab:CreateToggle({
+   Name = "NoClip (Walk Through Walls)",
+   CurrentValue = false,
+   Flag = "NoClipToggle",
+   Callback = function(Value)
+       Noclipping = Value
+       task.spawn(function()
+           while Noclipping do
+               local char = game.Players.LocalPlayer.Character
+               if char then
+                   for _, part in pairs(char:GetDescendants()) do
+                       if part:IsA("BasePart") then
+                           part.CanCollide = false
+                       end
+                   end
+               end
+               task.wait()
+           end
+       end)
+   end,
+})
+
+-- 7. FullBright
+local FullBrightEnabled = false
+local Lighting = game:GetService("Lighting")
+local FB_Toggle = VisualsTab:CreateToggle({
+   Name = "FullBright (Super Vision)",
+   CurrentValue = false,
+   Flag = "FBToggle",
+   Callback = function(Value)
+       FullBrightEnabled = Value
+   end,
+})
+
+task.spawn(function()
+    while true do
+        if FullBrightEnabled then
+            Lighting.Ambient = Color3.fromRGB(255, 255, 255)
+            Lighting.Brightness = 2
+        end
+        task.wait(1)
+    end
+end)
+
+-- ==========================================
+-- MISC SECTION
+-- ==========================================
+
+-- 8. Anti-AFK
+local Button = MiscTab:CreateButton({
+   Name = "Enable Anti-AFK",
+   Callback = function()
+       local virtualUser = game:GetService("VirtualUser")
+       game.Players.LocalPlayer.Idled:Connect(function()
+           virtualUser:CaptureController()
+           virtualUser:ClickButton2(Vector2.new())
+       end)
+       Rayfield:Notify({Title = "Anti-AFK", Content = "Anti-AFK is now active!", Duration = 3})
+   end,
+})
+
+-- 9. Chat Spy
+local ChatSpyEnabled = false
+local ChatSpyToggle = MiscTab:CreateToggle({
+   Name = "Chat Spy",
+   CurrentValue = false,
+   Flag = "ChatSpy",
+   Callback = function(Value)
+       ChatSpyEnabled = Value
+       if Value then Rayfield:Notify({Title = "Chat Spy", Content = "You can now see all hidden messages!", Duration = 3}) end
+   end,
+})
+
+game:GetService("Players").PlayerAdded:Connect(function(player)
+    player.Chatted:Connect(function(msg)
+        if ChatSpyEnabled then
+            game:GetService("StarterGui"):SetCore("ChatMakeSystemMessage", {
+                Text = "[" .. player.Name .. "]: " .. msg,
+                Color = Color3.fromRGB(255, 255, 0),
+                Font = Enum.Font.SourceSansBold
+            })
+        end
+    end)
+end)
+
+-- 10. Field of View (FOV)
+local FOVSlider = MiscTab:CreateSlider({
+   Name = "Field of View (FOV)",
+   Range = {70, 120},
+   Increment = 1,
+   CurrentValue = 70,
+   Flag = "FOVSlider",
+   Callback = function(Value)
+       workspace.CurrentCamera.FieldOfView = Value
+   end,
+})
+
+-- 11. Server Hopper
+local Button = MiscTab:CreateButton({
+   Name = "Server Hopper",
+   Callback = function()
+       Rayfield:Notify({Title = "Server Hopper", Content = "Searching for a new server...", Duration = 3})
+       local HttpService = game:GetService("HttpService")
+       local TeleportService = game:GetService("TeleportService")
+       local PlaceId = game.PlaceId
+       local Servers = HttpService:JSONDecode(game:HttpGet("https://roblox.com" .. PlaceId .. "/servers/Public?sortOrder=Asc&limit=100"))
+       for _, server in pairs(Servers.data) do
+           if server.playing < server.maxPlayers and server.id ~= game.JobId then
+               TeleportService:TeleportToPlaceInstance(PlaceId, server.id, game.Players.LocalPlayer)
+               break
+           end
+       end
+   end,
+})
+
+-- Final Notification
+Rayfield:Notify({
+   Title = "Successfully Executed",
+   Content = "Easy Hub is ready! Compatible with PC and Mobile.",
+   Duration = 5,
+})
